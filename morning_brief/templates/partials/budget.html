@@ -1,0 +1,15 @@
+{% if bg.enabled %}
+<section id="budget" class="card budget">
+  <h2>Budget</h2>
+  {% for ep in bg.episodes %}
+    <article class="budget-row">
+      <h3><a href="/budget/{{ ep.id }}">{{ ep.title }}</a></h3>
+      <p>{{ ep.headline }}</p>
+      <audio controls preload="none" src="{{ ep.audio_url }}"></audio>
+      <p class="meta">{{ ep.duration }}</p>
+    </article>
+  {% else %}
+    <p class="muted">No budget episodes yet. Budget Coach posts one every morning.</p>
+  {% endfor %}
+</section>
+{% endif %}

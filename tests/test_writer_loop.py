@@ -4,6 +4,7 @@ No network and no real Claude: a fake HTTP client, a fake runner, a fake clock a
 run real processes (tiny shell scripts standing in for `claude`)."""
 import http.server
 import json
+from pathlib import Path
 import logging
 import os
 import signal
@@ -790,3 +791,29 @@ def test_classify_prefers_the_error_line_over_the_stack_trace_tail():
     outcome, detail = loop.classify(1, "", stderr, False)
     assert outcome == "failed" and detail.startswith("error: bubblewrap is required")
     assert "bunfs" not in detail
+
+
+# ---- budget kind -----------------------------------------------------------------------------------------------------
+
+def test_work_prefers_daily_then_budget_then_deep(cfg):
+    (Path(cfg.home) / "prompts" / "budget.md").write_text("BUDGET PROMPT BODY")
+    for reply, kind in (({"daily": True, "deep_dives": 2, "budget": 1}, "daily"),
+                        ({"daily": False, "deep_dives": 2, "budget": 1}, "budget"),
+                        ({"daily": False, "deep_dives": 2, "budget": 0}, "deep_dive"),
+                        ({"daily": False, "deep_dives": 2}, "deep_dive"),
+                        ({"daily": False, "deep_dives": 0, "budget": True}, "idle")):
+        w, _ = make(cfg, FakeHttp([reply]), FakeRunner([OK]))
+        assert w.step() == kind
+
+
+def test_budget_kind_uses_budget_prompt_settings_and_limit(cfg):
+    (Path(cfg.home) / "prompts" / "budget.md").write_text("BUDGET PROMPT BODY")
+    runner = FakeRunner([OK])
+    w, _ = make(cfg, FakeHttp([{"daily": False, "deep_dives": 0, "budget": 1}]), runner)
+    assert w.step() == "budget"
+    call = runner.calls[0]
+    assert call["stdin"] == "BUDGET PROMPT BODY"
+    assert call["timeout"] == loop.BUDGET_LIMIT_S == 15 * 60
+    assert call["cmd"][call["cmd"].index("--settings") + 1] == cfg.budget_settings_path
+    assert cfg.budget_settings_path == str(Path(cfg.home) / "settings-budget.json")
+    assert loop.claude_command("daily", cfg)[loop.claude_command("daily", cfg).index("--settings") + 1] == cfg.settings_path
