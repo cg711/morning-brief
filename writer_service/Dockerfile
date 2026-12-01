@@ -19,7 +19,7 @@ ENV DISABLE_AUTOUPDATER=1 \
 
 COPY writer_service /opt/writer/writer_service
 COPY scripts/render_worker_prompt.py /opt/writer/scripts/render_worker_prompt.py
-COPY worker/daily-brief-task.template.md worker/deep-dive-task.template.md /opt/writer/worker/
+COPY worker/daily-brief-task.template.md worker/deep-dive-task.template.md worker/budget-task.template.md /opt/writer/worker/
 
 # The `node` user is uid 1000. The home directory is a named volume at runtime (the rest of the image is read-only);
 # a new volume inherits this directory's ownership.

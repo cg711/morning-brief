@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/">← Morning Brief</a></p>
+<h1>{{ ep.title }}</h1>
+<audio controls preload="none" src="{{ ep.audio_url }}"></audio>
+<p class="meta">{{ ep.duration }}</p>
+<section class="card">
+  <h2>{{ ep.headline }}</h2>
+  <p>{{ ep.summary }}</p>
+  {% if ep.changes %}<h3>Since last time</h3><ul>{% for c in ep.changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% if ep.deficit_plan %}
+<section class="card">
+  <h2>Covering the deficit ({{ ep.deficit_plan.needed }})</h2>
+  <ul>{% for m in ep.deficit_plan.moves %}<li><strong>{{ m.amount }}</strong> from {{ m.from }} — {{ m.why }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if ep.over_budget %}
+<section class="card"><h2>Over budget</h2>
+  <ul>{% for o in ep.over_budget %}<li><strong>{{ o.category }}</strong>: {{ o.detail }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if ep.cut_backs %}
+<section class="card"><h2>Where to cut back</h2>
+  <ul>{% for c in ep.cut_backs %}<li><strong>{{ c.target }}</strong>: {{ c.suggestion }} (saves {{ c.monthly_savings }}/month)</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if ep.trends %}
+<section class="card"><h2>Trends</h2>
+  <ul>{% for t in ep.trends %}<li><strong>{{ t.title }}</strong> ({{ t.direction }}): {{ t.detail }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if ep.recurring %}
+<section class="card"><h2>Recurring charges to review</h2>
+  <ul>{% for r in ep.recurring %}<li><strong>{{ r.payee }}</strong>: {{ r.detail }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<details class="card"><summary>Transcript</summary>
+  {% for p in ep.script %}<p>{{ p }}</p>{% endfor %}
+</details>
+{% endblock %}

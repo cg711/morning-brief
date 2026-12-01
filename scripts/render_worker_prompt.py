@@ -86,6 +86,23 @@ def writer_allow_rules(host: str, home: Path, templates_dir: Path | None = None,
     return list(dict.fromkeys(rules))
 
 
+def writer_budget_allow_rules(host: str, home: Path, templates_dir: Path | None = None,
+                              scheme: str = "http") -> list[str]:
+    """allow_rules for budget runs: the budget prompt's exact commands and the cache dir. No web tools at all: the run
+    reads the user's finances, so a hostile payee name must have nowhere to send them."""
+    templates_dir = templates_dir or ROOT / "worker"
+    cache = home / ".cache" / "morning-brief"
+    rules = [f"Bash(mkdir -p {cache})"]
+    rules += [f"Bash({shape.replace('(', chr(92) + '(').replace(')', chr(92) + ')')})"
+              for shape in command_shapes(templates_dir / "budget-task.template.md", f"{scheme}://{host}", home)]
+    rules += [f"Edit(/{cache}/**)", f"Read(/{cache}/**)"]
+    return list(dict.fromkeys(rules))
+
+
+def writer_budget_deny_rules(host: str, home: Path) -> list[str]:
+    return ["WebSearch", "WebFetch"] + writer_deny_rules(host, home)
+
+
 def writer_deny_rules(host: str, home: Path) -> list[str]:
     """Deny rules (checked before allow rules). The allow rules are the protection: after the prompt templates were
     changed to fixed file names, no allow rule has a wildcard before the URL and the python rule has none at all, so

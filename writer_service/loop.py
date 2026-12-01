@@ -30,6 +30,7 @@ log = logging.getLogger("writer")
 
 DAILY_LIMIT_S = 14 * 60        # under the app's 15-minute daily claim limit
 DEEP_LIMIT_S = 45 * 60
+BUDGET_LIMIT_S = 15 * 60
 POLL_S = 60
 BACKOFF_S = (300, 900, 3600)   # after a non-ok run: 5 min, then 15, then 60 (stays at 60), reset on ok
 KILL_GRACE_S = 5               # SIGTERM first, SIGKILL for the whole group after this long
@@ -129,6 +130,11 @@ class Config:
         return self.settings or os.path.join(self.home, "settings.json")
 
     @property
+    def budget_settings_path(self) -> str:
+        """Budget runs' settings: no web tools, only the budget endpoints (written by prepare.py)."""
+        return os.path.join(self.home, "settings-budget.json")
+
+    @property
     def work_dir(self) -> str:
         """Claude's working directory: the cache dir the prompts use. Claude Code reads inside its working directory
         without asking (Read, Grep, Glob and read-only Bash such as cat), so it must not enclose the token header
@@ -155,7 +161,8 @@ class Config:
 
 def claude_command(kind: str, cfg: Config) -> list[str]:
     """argv for a run. The prompt goes on stdin, never here; never --bare (it ignores the subscription token)."""
-    return ["claude", "-p", "--output-format", "json", "--model", cfg.model, "--settings", cfg.settings_path,
+    settings = cfg.budget_settings_path if kind == "budget" else cfg.settings_path
+    return ["claude", "-p", "--output-format", "json", "--model", cfg.model, "--settings", settings,
             "--permission-mode", cfg.permission_mode, "--no-session-persistence"]
 
 
@@ -386,7 +393,8 @@ class Writer:
                 self._nap(FINAL_REPORT_GAP_S)
 
     def _work(self) -> str:
-        """'daily', 'deep_dive' or 'idle', from GET /api/work. Raises on anything unexpected."""
+        """'daily', 'budget', 'deep_dive' or 'idle', from GET /api/work (in that priority). Raises on anything
+        unexpected."""
         status, text = self._call("GET", "/api/work")
         if status != 200:
             raise RuntimeError(f"/api/work answered {status}")
@@ -395,6 +403,9 @@ class Writer:
             raise ValueError("/api/work did not return an object")
         if data.get("daily") is True:
             return "daily"
+        budget = data.get("budget")
+        if isinstance(budget, int) and not isinstance(budget, bool) and budget > 0:
+            return "budget"
         dives = data.get("deep_dives")
         if isinstance(dives, int) and not isinstance(dives, bool) and dives > 0:
             return "deep_dive"
@@ -406,7 +417,7 @@ class Writer:
 
     # -- one pass --------------------------------------------------------------------------------------------------------
     def step(self) -> str:
-        """Poll once, run if there is work, then wait. 'idle', 'daily', 'deep_dive', or 'error'. Never raises."""
+        """Poll once, run if there is work, then wait. 'idle', 'daily', 'budget', 'deep_dive', or 'error'. Never raises."""
         try:
             kind = self._work()
             if kind == "idle":
@@ -421,8 +432,9 @@ class Writer:
     def _run(self, kind: str) -> str:
         started_at = datetime.fromtimestamp(self.clock(), timezone.utc).isoformat()
         self._report(kind, "running", started_at)
-        limit = DAILY_LIMIT_S if kind == "daily" else DEEP_LIMIT_S
-        prompt_path = os.path.join(self.cfg.home, "prompts", "daily.md" if kind == "daily" else "deep-dive.md")
+        limit = {"daily": DAILY_LIMIT_S, "budget": BUDGET_LIMIT_S}.get(kind, DEEP_LIMIT_S)
+        prompt = {"daily": "daily.md", "budget": "budget.md"}.get(kind, "deep-dive.md")
+        prompt_path = os.path.join(self.cfg.home, "prompts", prompt)
         try:
             try:
                 with open(prompt_path, encoding="utf-8") as f:

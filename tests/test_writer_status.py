@@ -34,7 +34,7 @@ def claimed_topic(conn, title="Alpha", attempts=0):
 
 def test_constants():
     assert writer_status.OUTCOMES == ("running", "ok", "failed", "timeout", "auth", "limit")
-    assert writer_status.KINDS == ("daily", "deep_dive", "idle")
+    assert writer_status.KINDS == ("daily", "deep_dive", "budget", "idle")
     assert DETAIL_MAX == 200
 
 

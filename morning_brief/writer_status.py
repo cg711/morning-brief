@@ -11,13 +11,13 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 
-from . import daily_worker, db, deepdives
+from . import budget_jobs, daily_worker, db, deepdives
 from .config import TZ
 
 log = logging.getLogger(__name__)
 
 OUTCOMES = ("running", "ok", "failed", "timeout", "auth", "limit")
-KINDS = ("daily", "deep_dive", "idle")
+KINDS = ("daily", "deep_dive", "budget", "idle")
 DETAIL_MAX = 200
 REPORT_MAX_BYTES = 4096
 FAIL_STREAK_PUSH = 3
@@ -82,9 +82,12 @@ def parse_report(body: object) -> Report | list[str]:
     return Report(kind=kind, outcome=outcome, started_at=started_at, detail=_clean(detail))
 
 
-def work(conn, now: datetime) -> dict:
-    """What a claim would hand out right now. Read-only."""
-    return {"daily": daily_worker.work_available(conn, now), "deep_dives": deepdives.claimable_count(conn, now)}
+def work(conn, now: datetime, *, budget: bool = False) -> dict:
+    """What a claim would hand out right now. Read-only. "budget" only when budget jobs are turned on."""
+    out = {"daily": daily_worker.work_available(conn, now), "deep_dives": deepdives.claimable_count(conn, now)}
+    if budget:
+        out["budget"] = budget_jobs.claimable_count(conn, now)
+    return out
 
 
 def _push(notify, settings, title: str, message: str) -> None:
@@ -109,6 +112,8 @@ def _release(conn, report: Report, now: datetime, *, count: bool) -> tuple[str |
         return daily_worker.release_run(conn, report.started_at, now, count_attempt=count), none
     if report.kind == "deep_dive":
         return None, deepdives.release_run(conn, report.started_at, now, count_attempt=count)
+    if report.kind == "budget":
+        return None, budget_jobs.release_run(conn, report.started_at, now, count_attempt=count)
     return None, none
 
 
@@ -161,6 +166,10 @@ def apply_report(conn, settings, report: Report, now: datetime, notify) -> None:
 
     if daily == "failed":
         pushes.append(("Today's brief failed after 3 tries", deepdives.GAVE_UP))
+    if report.kind == "budget":
+        if dd["failed"]:
+            pushes.append(("Today's budget analysis failed after 3 tries", budget_jobs.GAVE_UP))
+        dd = {"released": dd["released"], "failed": []}
     titles = _titles(conn, dd["failed"])
     for topic_id in dd["failed"]:
         pushes.append((f"A deep dive failed after 3 tries: {titles.get(topic_id, 'a topic')[:TITLE_MAX]}",

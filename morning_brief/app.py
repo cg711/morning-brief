@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import house_limits as house_limits_module
-from . import auth, daily_routes, daily_worker, db, deepdive_render, deepdive_routes, house_public, house_render, house_routes, inbox_routes, notes_routes, notify, pipeline, podcast, retention, scheduler, share_routes
+from . import auth, budget_render, budget_routes, daily_routes, daily_worker, db, deepdive_render, deepdive_routes, house_public, house_render, house_routes, inbox_routes, notes_routes, notify, pipeline, podcast, retention, scheduler, share_routes
 from .config import PRICES, TZ, Settings
 
 PKG = Path(__file__).resolve().parent
@@ -55,7 +55,7 @@ def _local(iso: str) -> str:
 
 def create_app(settings: Settings | None = None, *, clock=None, start_run=None, start_render=None,
                 start_scheduler=True, notifier=None, start_daily_publish=None,
-                start_house=None, house_limits=None) -> FastAPI:
+                start_house=None, house_limits=None, start_budget_render=None) -> FastAPI:
     _configure_logging()
     settings = settings or Settings.from_env()
     clock = clock or (lambda: datetime.now(timezone.utc))
@@ -72,6 +72,7 @@ def create_app(settings: Settings | None = None, *, clock=None, start_run=None, 
     start_render = start_render or (lambda topic_id: deepdive_render.start(settings, topic_id, notify=notifier))
     start_daily_publish = start_daily_publish or (lambda d: daily_worker.start_publish(settings, d))
     start_house = start_house or (lambda: house_render.start(settings, notify=notifier))
+    start_budget_render = start_budget_render or (lambda job_id: budget_render.start(settings, job_id, notify=notifier))
     limits = house_limits or house_limits_module.HouseLimits()
     settings.deep_dives_dir.mkdir(parents=True, exist_ok=True)
 
@@ -83,6 +84,7 @@ def create_app(settings: Settings | None = None, *, clock=None, start_run=None, 
             sched.start()
             scheduler.catch_up(settings, conn, clock, start_run)
             deepdive_render.resume(settings, conn, notify=notifier)
+            budget_render.resume(settings, conn, notify=notifier)
         yield
         if sched:
             sched.shutdown(wait=False)
@@ -200,6 +202,11 @@ def create_app(settings: Settings | None = None, *, clock=None, start_run=None, 
     house_public.add_catch_alls(house_public_router)
     app.include_router(house_public_router)
 
+    budget_router = budget_routes.make_router(settings=settings, conn=conn, clock=clock,
+                                              check_worker=dd_router.check_worker, start_render=start_budget_render,
+                                              templates=templates, check_token=check_token)
+    app.include_router(budget_router)
+
     app.include_router(daily_routes.make_router(
         settings=settings, conn=conn, clock=clock, check_worker=dd_router.check_worker,
         start_publish=start_daily_publish))
@@ -303,6 +310,7 @@ def create_app(settings: Settings | None = None, *, clock=None, start_run=None, 
             "dd": dd_router.section_view(),
             "nc": notes_router.view(),
             "hs": house_router.view(),
+            "bg": budget_router.view(),
             "month_cost": month_cost(),
             "last_run": f"{last['status']} {_local(last['started_at'])}" if last else None,
             "claude_offline": settings.claude_offline,

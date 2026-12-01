@@ -8,6 +8,7 @@
 {% include "partials/notes.html" %}
 {% include "partials/house.html" %}
 {% include "partials/deep_dives.html" %}
+{% include "partials/budget.html" %}
 <section class="past">
   <h2>Past 10 days</h2>
   {% for ep in past %}
@@ -27,6 +28,13 @@
     <input id="deep-feed-url" readonly value="{{ deep_feed_url }}">
     <button type="button" data-copy="deep-feed-url">Copy</button>
   </div>
+  {% if bg.enabled %}
+  <label for="budget-feed-url">Budget feed</label>
+  <div class="copy">
+    <input id="budget-feed-url" readonly value="{{ bg.feed_url }}">
+    <button type="button" data-copy="budget-feed-url">Copy</button>
+  </div>
+  {% endif %}
   <p class="muted small">API spend this month: ${{ "%.2f"|format(month_cost) }}{% if last_run %} · Last run: {{ last_run }}{% endif %}</p>
 </footer>
 {% endblock %}

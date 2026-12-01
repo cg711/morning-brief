@@ -22,7 +22,8 @@ DEFAULT_HOME = "/home/writer"
 CONFIG_ERROR_SLEEP_S = 60
 DEFAULT_TEMPLATES = _HERE.parent / "worker"
 PROMPTS = {"daily": ("daily-brief-task.template.md", "daily.md"),
-           "deep_dive": ("deep-dive-task.template.md", "deep-dive.md")}
+           "deep_dive": ("deep-dive-task.template.md", "deep-dive.md"),
+           "budget": ("budget-task.template.md", "budget.md")}
 
 
 def _write(path: Path, text: str, mode: int) -> None:
@@ -69,6 +70,12 @@ def prepare_home(home: Path, app_url: str, worker_token: str, templates_dir: Pat
                 "env": {"DISABLE_AUTOUPDATER": "1"}}
     paths["settings"] = home / "settings.json"
     _write(paths["settings"], json.dumps(settings, indent=2) + "\n", 0o644)
+    # Budget runs read the user's finances: their own settings, with no web tools and only the budget endpoints.
+    budget = {"permissions": {"allow": render_worker_prompt.writer_budget_allow_rules(host, home, templates_dir, scheme),
+                              "deny": render_worker_prompt.writer_budget_deny_rules(host, home)},
+              "env": {"DISABLE_AUTOUPDATER": "1"}}
+    paths["budget_settings"] = home / "settings-budget.json"
+    _write(paths["budget_settings"], json.dumps(budget, indent=2) + "\n", 0o644)
     return paths
 
 

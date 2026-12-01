@@ -7,7 +7,7 @@ from datetime import datetime, time
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from . import daily_worker, db, deepdives, events, house, house_audio, house_render, notes, notify as notify_mod, pipeline, retention
+from . import budget_jobs, daily_worker, db, deepdives, events, house, house_audio, house_render, notes, notify as notify_mod, pipeline, retention
 from .config import Settings, TZ
 
 log = logging.getLogger(__name__)
@@ -82,6 +82,10 @@ def prune_job(conn, settings: Settings, clock) -> None:
         log.info("stuck daily jobs swept: %s", daily_worker.sweep_stuck(settings, conn, now))
     except Exception:
         log.exception("stuck daily job sweep failed")
+    try:
+        log.info("budget housekeeping: %s", budget_jobs.housekeeping(conn, settings.budget_dir, now))
+    except Exception:
+        log.exception("budget housekeeping failed")
     result = deepdives.housekeeping(conn, settings.deep_dives_dir, now)
     log.info("deep-dive housekeeping: %s", result)
     log.info("notes housekeeping: %s", notes.housekeeping(conn, now.astimezone(TZ).date()))

@@ -9,6 +9,7 @@ ET.register_namespace("itunes", ITUNES)
 TITLE = "Morning Brief"
 DEEP_DIVE_TITLE = "Morning Brief: Deep Dives"
 HOUSE_TITLE = "House Brief"
+BUDGET_TITLE = "Morning Brief: Budget"
 
 
 def episode_title(date_str: str) -> str:
@@ -101,6 +102,22 @@ def build_house_feed(episodes: list[dict], base_url: str, audio_url, cover_path:
         _sub(item, "guid", f"house-{ep['date']}", isPermaLink="false")
         _sub(item, "pubDate", format_datetime(datetime.fromisoformat(ep["created_at"])))
         _sub(item, "enclosure", url=f"{audio_url(ep)}?v={version}", length=ep["audio_bytes"], type="audio/mpeg")
+        _sub(item, f"{{{ITUNES}}}duration", str(round(ep["duration_s"])))
+        _sub(item, "description", ep["description"])
+    return ET.tostring(rss, encoding="utf-8", xml_declaration=True)
+
+
+def build_budget_feed(episodes: list[dict], base_url: str, token: str) -> bytes:
+    rss, channel = _channel(BUDGET_TITLE, "A private daily look at your budget.", base_url,
+                            "/feed/deep-dives-cover.png")
+    for ep in episodes:
+        version = int(datetime.fromisoformat(ep["updated_at"]).timestamp())
+        item = _sub(channel, "item")
+        _sub(item, "title", ep["title"])
+        _sub(item, "guid", f"budget-{ep['id']}", isPermaLink="false")
+        _sub(item, "pubDate", format_datetime(datetime.fromisoformat(ep["published_at"])))
+        _sub(item, "enclosure", url=f"{base_url}/audio/{token}/budget/{ep['id']}.mp3?v={version}",
+             length=ep["audio_bytes"], type="audio/mpeg")
         _sub(item, f"{{{ITUNES}}}duration", str(round(ep["duration_s"])))
         _sub(item, "description", ep["description"])
     return ET.tostring(rss, encoding="utf-8", xml_declaration=True)

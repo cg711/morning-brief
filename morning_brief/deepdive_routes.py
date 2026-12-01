@@ -43,7 +43,7 @@ def make_router(*, settings, conn, templates, clock, start_render, check_token, 
             db.set_state(conn, writer_status.LAST_POLL, clock().isoformat())
         except Exception as exc:
             log.warning("could not stamp writer_last_poll: %s", type(exc).__name__)
-        return writer_status.work(conn, clock())
+        return writer_status.work(conn, clock(), budget=settings.budget_enabled)
 
     @router.post("/api/writer/report", status_code=204)
     async def writer_report(request: Request):

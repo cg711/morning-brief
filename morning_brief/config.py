@@ -94,6 +94,7 @@ class Settings:
     events: bool = False
     events_path: Path = PROJECT_DIR / "events.yaml"
     events_max: int = 5
+    budget_token: str = ""
 
     @property
     def db_path(self) -> Path:
@@ -133,6 +134,15 @@ class Settings:
         return bool(self.actual_server_url and self.actual_password and self.actual_sync_id)
 
     @property
+    def budget_enabled(self) -> bool:
+        """BUDGET_TOKEN is set, so Budget Coach can post budget jobs (and /api/budget/* exists)."""
+        return bool(self.budget_token)
+
+    @property
+    def budget_dir(self) -> Path:
+        return self.data_dir / "budget"
+
+    @property
     def login_enabled(self) -> bool:
         """UI_PASSWORD is set, so the web UI asks for it."""
         return bool(self.ui_password)
@@ -152,6 +162,9 @@ class Settings:
         inbox_token = env.get("INBOX_TOKEN", "").strip()
         if inbox_token and len(inbox_token) < 32:
             raise ConfigError("INBOX_TOKEN must be at least 32 characters (or empty to turn the inbox off)")
+        budget_token = env.get("BUDGET_TOKEN", "").strip()
+        if budget_token and len(budget_token) < 32:
+            raise ConfigError("BUDGET_TOKEN must be at least 32 characters (or empty to turn budget episodes off)")
         ntfy_topic = env.get("NTFY_TOPIC", "").strip()
         if ntfy_topic and not NTFY_TOPIC_RE.match(ntfy_topic):
             raise ConfigError(
@@ -236,4 +249,5 @@ class Settings:
             events=env.get("EVENTS", "0") == "1",
             events_path=Path(env.get("EVENTS_PATH", PROJECT_DIR / "events.yaml")),
             events_max=_int_in_range(env, "EVENTS_MAX", 5, 1, 10),
+            budget_token=budget_token,
         )

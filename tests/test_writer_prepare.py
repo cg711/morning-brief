@@ -164,3 +164,26 @@ def test_main_with_an_unwritable_home_exits_with_a_message_not_a_traceback(tmp_p
     assert e.value.code == 1
     assert "writer prepare: cannot write" in err and str(blocker) in err
     assert TOKEN not in err
+
+
+def test_prepare_home_writes_the_budget_prompt_and_a_no_web_settings_file(tmp_path):
+    import json
+    home = tmp_path / "home"
+    paths = run(home)
+    text = Path(paths["budget"]).read_text()
+    assert paths["budget"] == home / "prompts" / "budget.md"
+    assert "{{" not in text and "http://morning-brief:8000/api/budget/claim" in text
+    settings = json.loads(Path(paths["budget_settings"]).read_text())
+    assert paths["budget_settings"] == home / "settings-budget.json"
+    allow, deny = settings["permissions"]["allow"], settings["permissions"]["deny"]
+    assert "WebFetch" not in allow and "WebSearch" not in allow
+    assert "WebFetch" in deny and "WebSearch" in deny
+    assert not any("/api/daily/" in r or "/api/deep-dives/" in r for r in allow)
+    main = json.loads(Path(paths["settings"]).read_text())
+    assert not any("/api/budget/" in r for r in main["permissions"]["allow"])
+
+
+def test_writer_image_copies_every_prompt_template():
+    dockerfile = (Path(__file__).resolve().parent.parent / "writer_service" / "Dockerfile").read_text()
+    for template, _ in prepare.PROMPTS.values():
+        assert f"worker/{template}" in dockerfile, template
