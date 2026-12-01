@@ -118,8 +118,12 @@ def validate_report(report: object, snapshot: dict) -> list[str]:
                 elif amount > float(categories[source].get("balance", 0)) + TOLERANCE:
                     problems.append(f"deficit_plan moves {amount} from {source!r}, which only has "
                                     f"{categories[source].get('balance', 0)}")
-            if total + TOLERANCE < needed:
-                problems.append(f"deficit_plan.moves add up to {round(total, 1)}, short of the {needed} needed")
+            # a deficit bigger than everything the categories hold can only be covered as far as they go
+            spare = sum(max(0.0, float(c.get("balance", 0) or 0)) for c in categories.values())
+            required = min(needed, round(spare, 1))
+            if total + TOLERANCE < required:
+                problems.append(f"deficit_plan.moves add up to {round(total, 1)}, short of the {required} needed "
+                                f"(the deficit is {needed}; the categories can spare {round(spare, 1)})")
 
     words = len(report["script"].split())
     if not SCRIPT_MIN <= words <= SCRIPT_MAX:

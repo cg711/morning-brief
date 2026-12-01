@@ -7,11 +7,15 @@
   <link rel="icon" href="/feed/cover.png">
   <link rel="stylesheet" href="/static/app.css">
   <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/fold.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
+  {% block topbar %}<header class="topbar">
+    <a class="logo" href="/" aria-label="Morning Brief home"><img src="/feed/cover.png" alt="" width="36" height="36"></a>
+    {% if login_enabled %}<button type="button" class="small-button" hx-post="/logout">Log out</button>{% endif %}
+  </header>{% endblock %}
   <main class="wrap">
-    {% if login_enabled %}<div class="topbar"><button type="button" class="small-button" hx-post="/logout">Log out</button></div>{% endif %}
     {% block content %}{% endblock %}
   </main>
 </body>

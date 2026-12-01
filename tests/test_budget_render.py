@@ -129,6 +129,8 @@ def test_audio_and_page_routes(api, bsettings):
     page = api.get(f"/budget/{job}")
     assert page.status_code == 200
     assert "$40" in page.text and "[[u:" not in page.text and "Groceries ran over" in page.text
+    assert page.text.count('<details class="win"') >= 2 and 'data-fold="bp-summary"' in page.text
+    assert 'data-fold="bp-transcript"' in page.text and "transcript.txt" in page.text
     assert api.get("/budget/999").status_code == 404
 
 

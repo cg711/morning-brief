@@ -1,4 +1,19 @@
 {% extends "base.html" %}
+{% from "_win.html" import win %}
+{% block topbar %}<header class="topbar">
+  <a class="logo" href="/" aria-label="Morning Brief home"><img src="/feed/cover.png" alt="" width="36" height="36"></a>
+  <nav class="topnav" aria-label="Sections">
+    <a href="#today">today</a>
+    <a href="#deep-dives">deep dives</a>
+    {% if hs.enabled %}<a href="#house-card">house</a>{% endif %}
+    <a href="#past">past</a>
+  </nav>
+  {% if login_enabled %}<button type="button" class="small-button" hx-post="/logout">Log out</button>{% endif %}
+</header>
+<div class="wave"><div class="run">
+  <span class="set">{% for item in ribbon %}{% if loop.first %}<b>{{ item }}</b>{% else %}<span>{{ item }}</span>{% endif %}{% endfor %}</span>
+  <span class="set" aria-hidden="true">{% for item in ribbon %}{% if loop.first %}<b>{{ item }}</b>{% else %}<span>{{ item }}</span>{% endif %}{% endfor %}</span>
+</div></div>{% endblock %}
 {% block content %}
 {% if claude_offline %}
 <p class="banner">Offline test mode — episodes are written without Claude (CLAUDE_OFFLINE=1).</p>
@@ -9,15 +24,19 @@
 {% include "partials/house.html" %}
 {% include "partials/deep_dives.html" %}
 {% include "partials/budget.html" %}
-<section class="past">
+<section id="past" class="win-wrap">
+{% call win("past", "past-10-days.zip", peeks.past_peek(past|length)) %}
   <h2>Past 10 days</h2>
   {% for ep in past %}
     {% include "partials/past_row.html" %}
   {% else %}
     <p class="muted">No earlier episodes yet.</p>
   {% endfor %}
+{% endcall %}
 </section>
-<footer class="foot">
+<section id="feeds" class="win-wrap">
+{% call win("feeds", "feeds.cfg", peeks.plain("podcast feeds")) %}
+<div class="foot">
   <label for="feed-url">Podcast feed (Apple Podcasts → Library → ⋯ → Follow a Show by URL)</label>
   <div class="copy">
     <input id="feed-url" readonly value="{{ feed_url }}">
@@ -36,5 +55,7 @@
   </div>
   {% endif %}
   <p class="muted small">API spend this month: ${{ "%.2f"|format(month_cost) }}{% if last_run %} · Last run: {{ last_run }}{% endif %}</p>
-</footer>
+</div>
+{% endcall %}
+</section>
 {% endblock %}

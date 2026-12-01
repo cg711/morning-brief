@@ -9,23 +9,24 @@
   <meta property="og:description" content="{{ description }}">
   <meta property="og:type" content="article">
   <style>
-    :root { --bg: #f7f5f0; --surface: #fff; --text: #1d1b18; --muted: #6b665e; --accent: #c2410c; --border: #e4e0d8; }
+    :root { --bg: #ece4d2; --surface: #f6f0e1; --text: #16120f; --muted: #5e564b; --accent: #bf4a2c; --border: #16120f; --shadow: #16120f;
+            --display: Anton, Impact, "Arial Narrow", sans-serif; --mono: VT323, "Courier New", monospace; color-scheme: light dark; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #141311; --surface: #1f1d1a; --text: #f2efe9; --muted: #a39d93; --accent: #fb923c; --border: #34312c; }
+      :root { --bg: #16120f; --surface: #221d18; --text: #ece4d2; --muted: #b3a998; --accent: #ff8f6b; --border: #ece4d2; --shadow: #000; }
     }
     body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
     main { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; }
-    .kicker { color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .8rem; margin: 0; }
-    h1 { margin: 4px 0 4px; line-height: 1.25; }
+    .kicker { color: var(--accent); font: 20px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; margin: 0; }
+    h1 { margin: 4px 0 4px; font: 40px/1.05 var(--display); text-transform: uppercase; }
     .meta, .sources, .sources a { color: var(--muted); }
     audio { width: 100%; margin: 16px 0; }
-    .chapters { list-style: none; padding: 0; margin: 0 0 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-    .chapters li { border-top: 1px solid var(--border); }
+    .chapters { list-style: none; padding: 0; margin: 0 5px 24px 0; border: 2px solid var(--border); background: var(--surface); box-shadow: 5px 5px 0 var(--shadow); }
+    .chapters li { border-top: 2px dashed var(--muted); }
     .chapters li:first-child { border-top: 0; }
     .chapters button { all: unset; box-sizing: border-box; display: flex; gap: 12px; width: 100%; padding: 12px 14px; cursor: pointer; min-height: 44px; }
-    .chapters button:focus-visible { outline: 2px solid var(--accent); }
-    .chapters .time { color: var(--accent); font-variant-numeric: tabular-nums; min-width: 3.5em; }
-    h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+    .chapters button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+    .chapters .time { color: var(--accent); font: 20px var(--mono); font-variant-numeric: tabular-nums; min-width: 3.5em; }
+    h2 { font: 26px/1.1 var(--display); text-transform: uppercase; margin: 28px 0 8px; }
     .sources { font-size: .9rem; }
   </style>
 </head>

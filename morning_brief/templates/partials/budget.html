@@ -1,5 +1,7 @@
+{% from "_win.html" import win %}
 {% if bg.enabled %}
-<section id="budget" class="card budget">
+<section id="budget" class="win-wrap">
+{% call win("budget", "budget.xls", peeks.budget_peek(bg)) %}
   <h2>Budget</h2>
   {% for ep in bg.episodes %}
     <article class="budget-row">
@@ -11,5 +13,6 @@
   {% else %}
     <p class="muted">No budget episodes yet. Budget Coach posts one every morning.</p>
   {% endfor %}
+{% endcall %}
 </section>
 {% endif %}

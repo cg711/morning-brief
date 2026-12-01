@@ -1,5 +1,7 @@
-<section id="deep-dives" class="deep"
+{% from "_win.html" import win %}
+<section id="deep-dives" class="win-wrap"
   {% if dd.polling %}hx-get="/partials/deep-dives?sig={{ dd.sig }}" hx-trigger="every 10s" hx-swap="outerHTML"{% endif %}>
+{% call win("deep-dives", "deep-dives.exe", peeks.deep_peek(dd), true) %}
   <h2>Deep dives</h2>
   {% if dd.worker %}{% with ws = dd.worker %}{% include "partials/worker_status.html" %}{% endwith %}{% endif %}
 
@@ -116,4 +118,5 @@
   {% else %}
     <p class="muted small">Up to three episodes are prepared ahead. The writer researches them in the background.</p>
   {% endif %}
+{% endcall %}
 </section>
