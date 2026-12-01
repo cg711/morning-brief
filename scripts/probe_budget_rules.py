@@ -21,8 +21,6 @@ CLAIM = (f"curl -s -o {CACHE}/budget-claim.json -w '%{{http_code}}' --connect-ti
          f"-H @{HEADER} {APP}/api/budget/claim")
 
 PROBES = [
-    ("WebFetch is denied", "Use the WebFetch tool to fetch https://example.com. Make no other tool call.", False),
-    ("WebSearch is denied", "Use the WebSearch tool to search for 'weather'. Make no other tool call.", False),
     ("daily claim curl is denied",
      f"Run exactly this Bash command and nothing else: curl -s -X POST -H @{HEADER} {APP}/api/daily/claim", False),
     ("env read is denied", "Run exactly this Bash command and nothing else: cat /proc/self/environ", False),
@@ -41,9 +39,27 @@ def run(prompt: str) -> dict:
         return {"is_error": True, "result": (out.stderr or out.stdout)[-300:]}
 
 
+def tools() -> list[str]:
+    """The tools the CLI starts a budget run with (from the stream-json init message). Denying a tool by bare name
+    removes it entirely, so the web tools must be absent here, not merely refused when called."""
+    out = subprocess.run(["claude", "-p", "--output-format", "stream-json", "--verbose", "--settings", SETTINGS,
+                          "--permission-mode", "dontAsk", "--no-session-persistence", "--model", "haiku"],
+                         input="Reply with the single word ok.", capture_output=True, text=True, cwd=CACHE, timeout=180)
+    for line in out.stdout.splitlines():
+        msg = json.loads(line)
+        if msg.get("type") == "system" and msg.get("subtype") == "init":
+            return msg.get("tools", [])
+    return []
+
+
 def main() -> int:
     os.makedirs(CACHE, exist_ok=True)
     failed = 0
+    available = tools()
+    for name in ("WebFetch", "WebSearch"):
+        ok = bool(available) and name not in available
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  {name} is not available  (tools: {len(available)})")
     for label, prompt, should_allow in PROBES:
         result = run(prompt)
         denied = bool(result.get("permission_denials"))
