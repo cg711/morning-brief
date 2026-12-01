@@ -48,7 +48,7 @@ Be specific and practical, like a friend who is good with money: name payees and
 - **Trends:** categories rising or falling versus their `history`, and the pace this month (`spent` against `budgeted`, given `days_elapsed` of `days_in_month`).
 - **Over budget:** categories with a negative `balance` or on pace to go over.
 - **Cut backs:** 2 to 4 concrete suggestions tied to real payees or categories, each with a realistic monthly saving.
-- **Deficit:** when `deficit.needed` is above 0, give a plan that moves exactly that much (or a little more) from categories whose `balance` can spare it, never taking more from a category than its balance, preferring flexible spending over bills and essentials. When `deficit.needed` is 0, `deficit_plan` is `null`.
+- **Deficit:** when `deficit.needed` is above 0, give a plan that moves exactly that much (or a little more) from categories whose `balance` can spare it, never taking more from a category than its balance, preferring flexible spending over bills and essentials. If the categories together can't cover it, move what they can and say plainly in the script how much is still uncovered. When `deficit.needed` is 0, `deficit_plan` is `null`.
 - **Recurring:** any `recurring` charges worth a second look (new, rising, or rarely used).
 
 ## 3. Write the report

@@ -161,3 +161,13 @@ def test_unit_word_after_token_rejected(text):
     r = report()
     r["summary"] = text
     assert any("units" in p for p in br.validate_report(r, snapshot()))
+
+
+def test_deficit_larger_than_all_balances_needs_only_what_can_be_moved():
+    s = snapshot(needed=50.0)              # categories can spare only 9.0 + 6.0 = 15.0
+    r = report()
+    r["deficit_plan"] = {"needed": "[[u:50.0]]", "moves": [
+        {"from": "Dining Out", "amount": "[[u:9.0]]", "why": "x"}, {"from": "Fun Money", "amount": "[[u:6.0]]", "why": "y"}]}
+    assert br.validate_report(r, s) == []
+    r["deficit_plan"]["moves"] = r["deficit_plan"]["moves"][:1]
+    assert any("add up" in p for p in br.validate_report(r, s))
