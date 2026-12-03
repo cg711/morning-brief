@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+import hashlib
 import json
 import logging
 import re
@@ -15,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import house_limits as house_limits_module
+from . import peeks
 from . import auth, budget_render, budget_routes, daily_routes, daily_worker, db, deepdive_render, deepdive_routes, house_public, house_render, house_routes, inbox_routes, notes_routes, notify, pipeline, podcast, retention, scheduler, share_routes
 from .config import PRICES, TZ, Settings
 
@@ -29,6 +32,16 @@ STAGE_LABELS = {"starting": "Starting", "fetching": "Gathering stories", "waitin
                 "selecting": "Picking stories", "reading": "Picking stories", "speaking": "Speaking",
                 "publishing": "Publishing"}
 templates = Jinja2Templates(directory=PKG / "templates")
+templates.env.globals["peeks"] = peeks
+
+
+@functools.lru_cache(maxsize=None)
+def static_url(name: str) -> str:
+    """A /static URL that changes with the file: browsers otherwise keep showing the old copy after a deploy."""
+    return f"/static/{name}?v={hashlib.sha256((PKG / 'static' / name).read_bytes()).hexdigest()[:10]}"
+
+
+templates.env.globals["static_url"] = static_url
 
 
 def _configure_logging() -> None:
@@ -302,13 +315,15 @@ def create_app(settings: Settings | None = None, *, clock=None, start_run=None, 
     def index(request: Request):
         today = today_str()
         last = db.latest_run(conn)
+        today_v, dd, nc = today_view(), dd_router.section_view(), notes_router.view()
         return templates.TemplateResponse(request, "index.html", {
-            "today": today_view(),
+            "today": today_v,
             "past": [episode_view(r) for r in db.list_episodes(conn) if r["date"] < today],
             "feed_url": f"{settings.public_base_url}/feed/{settings.feed_token}.xml",
             "deep_feed_url": f"{settings.public_base_url}/feed/deep-dives/{settings.feed_token}.xml",
-            "dd": dd_router.section_view(),
-            "nc": notes_router.view(),
+            "dd": dd,
+            "nc": nc,
+            "ribbon": peeks.ribbon_items(today=today_v, dd=dd, nc=nc, now=clock().astimezone(TZ)),
             "hs": house_router.view(),
             "bg": budget_router.view(),
             "month_cost": month_cost(),

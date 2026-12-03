@@ -193,7 +193,7 @@ def test_seek_buttons_from_chapters(ui):
     assert 'data-seek="12.0"' in html and "▶ 0:12" in html
     assert 'data-seek="754.5"' in html and "▶ 12:34" in html
     assert "▶ 1:02:03" in html
-    assert '<script src="/static/app.js" defer></script>' in html
+    assert '<script src="/static/app.js?v=' in html
     assert ui.get("/static/app.js").status_code == 200
 
 

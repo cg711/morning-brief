@@ -1,5 +1,7 @@
+{% from "_win.html" import win %}
 {% if hs.enabled %}
-<section id="house-card" class="card notes">
+<section id="house-card" class="win-wrap">
+{% call win("house", "house.dir", peeks.house_peek(hs)) %}
   <h2>House</h2>
   {% if hs.error %}<p class="warn small">{{ hs.error }}</p>{% endif %}
   {% if hs.notice %}<p class="muted small">{{ hs.notice }}</p>{% endif %}
@@ -159,5 +161,6 @@
       {% endfor %}
     </ul>
   {% endif %}
+{% endcall %}
 </section>
 {% endif %}

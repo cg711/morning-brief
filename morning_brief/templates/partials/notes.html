@@ -1,5 +1,7 @@
+{% from "_win.html" import win %}
 {% if nc.enabled %}
-<section id="notes-card" class="card notes">
+<section id="notes-card" class="win-wrap">
+{% call win("notes", "notes.txt", peeks.notes_peek(nc)) %}
   <h2>Notes &amp; countdowns</h2>
   {% if nc.error %}<p class="warn small">{{ nc.error }}</p>{% endif %}
   {% if nc.notes %}
@@ -37,5 +39,6 @@
     <input name="date" type="date" min="{{ nc.today }}" aria-label="Countdown date">
     <button type="submit">Add countdown</button>
   </form>
+{% endcall %}
 </section>
 {% endif %}

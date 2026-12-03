@@ -1,0 +1,3 @@
+{% macro win(key, filename, peek, default_open=false) -%}
+<details class="win{% if peek.attention %} attn{% endif %}" data-fold="{{ key }}"{% if default_open or peek.attention %} open{% endif %}><summary><span class="name">{{ filename }}</span>{% if peek.attention %}<span class="chip attn">{{ peek.attention }}</span>{% endif %}<span class="peek">{{ peek.text }}</span><span class="sq"></span><span class="sq fill"></span></summary><div class="body">{{ caller() }}</div></details>
+{%- endmacro %}

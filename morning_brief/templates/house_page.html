@@ -6,27 +6,31 @@
   <meta name="robots" content="noindex, nofollow">
   <title>House Brief</title>
   <style>
-    :root { --bg: #f4f7f4; --surface: #fff; --text: #1a1f1a; --muted: #5f6b5f; --accent: #15803d; --border: #dbe3db; --err: #b91c1c; }
+    :root { --bg: #ece4d2; --surface: #f6f0e1; --text: #16120f; --muted: #5e564b; --accent: #3f6b34; --on-accent: #fff8ea;
+            --border: #16120f; --err: #a3261a; --shadow: #16120f;
+            --display: Anton, Impact, "Arial Narrow", sans-serif; --mono: VT323, "Courier New", monospace; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #111512; --surface: #1b211c; --text: #eef3ee; --muted: #9aa89a; --accent: #4ade80; --border: #2f3a31; --err: #f87171; }
+      :root { --bg: #16120f; --surface: #221d18; --text: #ece4d2; --muted: #b3a998; --accent: #8fc27a; --on-accent: #16120f;
+              --border: #ece4d2; --err: #ff8a7a; --shadow: #000; }
     }
+    :root { color-scheme: light dark; }
     body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
     main { max-width: 640px; margin: 0 auto; padding: 20px 16px 56px; }
-    .kicker { color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .8rem; margin: 0; }
-    h1 { margin: 2px 0 12px; line-height: 1.2; }
-    h2 { font-size: 1.1rem; margin: 28px 0 8px; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
+    .kicker { color: var(--accent); font: 20px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; margin: 0; }
+    h1 { margin: 2px 0 12px; line-height: 1.05; font: 40px/1.05 var(--display); text-transform: uppercase; }
+    h2 { font: 26px/1.1 var(--display); text-transform: uppercase; margin: 28px 0 8px; }
+    .card { background: var(--surface); border: 2px solid var(--border); border-radius: 0; box-shadow: 5px 5px 0 var(--shadow); padding: 12px 14px; margin: 12px 5px 14px 0; }
     .muted { color: var(--muted); font-size: .9rem; }
-    .msg { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+    .msg { padding: 10px 12px; border: 2px solid var(--border); background: var(--surface); box-shadow: 4px 4px 0 var(--shadow); }
     .err { border-color: var(--err); color: var(--err); }
     audio { width: 100%; margin: 8px 0; }
     ul { list-style: none; padding: 0; margin: 0; }
-    li { padding: 8px 0; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    li { padding: 8px 0; border-top: 2px dashed var(--muted); display: flex; gap: 8px; align-items: center; justify-content: space-between; }
     li:first-child { border-top: 0; }
     form.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-    input[type=text], input[type=date], input[type=file], input[readonly] { font: inherit; padding: 9px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); flex: 1 1 180px; min-width: 0; }
-    button { font: inherit; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
-    button.quiet { background: transparent; color: var(--accent); }
+    input[type=text], input[type=date], input[type=file], input[readonly] { font: inherit; padding: 9px; border: 2px solid var(--border); border-radius: 0; background: var(--surface); color: var(--text); flex: 1 1 180px; min-width: 0; }
+    button { font: 20px/1 var(--mono); padding: 11px 16px 9px; min-height: 44px; border: 0; border-radius: 0; background: var(--text); color: var(--bg); box-shadow: 4px 4px 0 var(--accent); cursor: pointer; }
+    button.quiet { background: var(--surface); color: var(--text); border: 2px solid var(--border); box-shadow: 4px 4px 0 var(--shadow); }
     button:disabled { opacity: .6; }
   </style>
 </head>
