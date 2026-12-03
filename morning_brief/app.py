@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+import hashlib
 import json
 import logging
 import re
@@ -31,6 +33,15 @@ STAGE_LABELS = {"starting": "Starting", "fetching": "Gathering stories", "waitin
                 "publishing": "Publishing"}
 templates = Jinja2Templates(directory=PKG / "templates")
 templates.env.globals["peeks"] = peeks
+
+
+@functools.lru_cache(maxsize=None)
+def static_url(name: str) -> str:
+    """A /static URL that changes with the file: browsers otherwise keep showing the old copy after a deploy."""
+    return f"/static/{name}?v={hashlib.sha256((PKG / 'static' / name).read_bytes()).hexdigest()[:10]}"
+
+
+templates.env.globals["static_url"] = static_url
 
 
 def _configure_logging() -> None:
