@@ -30,7 +30,9 @@ class FakeHttp:
     """http(method, url, token, payload=None) -> (status, text). `work` is a list of replies (the last one repeats);
     a reply may be a dict, or an Exception to raise."""
 
-    def __init__(self, work=None):
+    def __init__(self, work=None, stuck=False):
+        self.stuck = stuck  # False: the check after a run finds the work taken
+        self.ran = False
         self.work = list(work if work is not None else [{"daily": False, "deep_dives": 0}])
         self.calls = []
         self.reports = []
@@ -38,12 +40,17 @@ class FakeHttp:
     def __call__(self, method, url, token, payload=None):
         self.calls.append((method, url, token, payload))
         if url.endswith("/api/work"):
+            if self.ran and not self.stuck:
+                self.ran = False
+                return 200, json.dumps({"daily": False, "deep_dives": 0, "budget": 0})
             reply = self.work.pop(0) if len(self.work) > 1 else self.work[0]
             if isinstance(reply, Exception):
                 raise reply
             return 200, json.dumps(reply)
         if url.endswith("/api/writer/report"):
             self.reports.append(payload)
+            if payload.get("kind") != "idle":
+                self.ran = payload.get("outcome") == "running"  # a final report ends the run
             return 204, ""
         return 404, ""
 
@@ -362,6 +369,7 @@ def test_a_running_checkin_is_not_retried(cfg):
         def __call__(self, method, url, token, payload=None):
             if payload and payload["outcome"] == "running":
                 self.reports.append(payload)
+                self.ran = True  # the run still happens and takes the work
                 raise ConnectionRefusedError("app restarting")
             return super().__call__(method, url, token, payload)
     http = Down([{"daily": True, "deep_dives": 0}])
@@ -817,3 +825,47 @@ def test_budget_kind_uses_budget_prompt_settings_and_limit(cfg):
     assert call["cmd"][call["cmd"].index("--settings") + 1] == cfg.budget_settings_path
     assert cfg.budget_settings_path == str(Path(cfg.home) / "settings-budget.json")
     assert loop.claude_command("daily", cfg)[loop.claude_command("daily", cfg).index("--settings") + 1] == cfg.settings_path
+
+
+# ---- a run that takes nothing must never loop ------------------------------------------------------------------------
+
+STUCK = {"daily": False, "deep_dives": 0, "budget": 1}
+
+
+def test_an_ok_run_that_took_nothing_is_a_failure_and_backs_off(cfg):
+    (Path(cfg.home) / "prompts" / "budget.md").write_text("BUDGET")
+    http = FakeHttp(work=[STUCK], stuck=True)
+    w, sleeps = make(cfg, http=http)
+    for _ in range(3):
+        w.step()
+    final = [r for r in http.reports if r["outcome"] != "running"]
+    assert [r["outcome"] for r in final] == ["failed"] * 3
+    assert final[0]["detail"] == loop.NO_PROGRESS
+    assert sleeps.slept == [300, 900, 3600]
+
+
+def test_runs_of_one_kind_are_capped_per_day_and_other_work_still_runs(cfg):
+    (Path(cfg.home) / "prompts" / "budget.md").write_text("BUDGET")
+    runner = FakeRunner()
+    w, _ = make(cfg, http=FakeHttp(work=[{"daily": False, "budget": 1, "deep_dives": 1}], stuck=True), runner=runner)
+    kinds = [w.step() for _ in range(loop.MAX_RUNS_PER_DAY["budget"] + loop.MAX_RUNS_PER_DAY["deep_dive"] + 3)]
+    assert kinds.count("budget") == loop.MAX_RUNS_PER_DAY["budget"]
+    assert kinds.count("deep_dive") == loop.MAX_RUNS_PER_DAY["deep_dive"]
+    assert kinds[-3:] == ["idle"] * 3
+    assert len(runner.calls) == loop.MAX_RUNS_PER_DAY["budget"] + loop.MAX_RUNS_PER_DAY["deep_dive"]
+
+
+def test_old_files_are_removed_before_a_run(cfg):
+    work = Path(cfg.work_dir)
+    work.mkdir(parents=True)
+    (work / "budget-claim.json").write_text('{"job_id": 1}')
+    (work / "keep").mkdir()
+    w, _ = make(cfg, http=FakeHttp(work=[{"daily": True, "deep_dives": 0}]))
+    w.step()
+    assert not (work / "budget-claim.json").exists() and (work / "keep").is_dir()
+
+
+def test_denied_commands_are_read_from_the_result():
+    out = json.dumps({"permission_denials": [{"tool_name": "Bash", "tool_input": {"command": "curl x"}}]})
+    assert loop.denied_commands(out) == ["curl x"]
+    assert loop.denied_commands("not json") == [] and loop.denied_commands("[]") == []

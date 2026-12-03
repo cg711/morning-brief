@@ -345,6 +345,23 @@ def urllib_http(method: str, url: str, token: str, payload: dict | None = None) 
         return e.code, body
 
 
+# Hard ceiling on Claude runs per kind in any 24 hours: whatever else goes wrong, the writer cannot spend the
+# subscription without limit.
+MAX_RUNS_PER_DAY = {"daily": 6, "budget": 6, "deep_dive": 12}
+DAY_S = 86400
+NO_PROGRESS = "the run ended without taking any work"
+
+
+def denied_commands(stdout: str) -> list[str]:
+    """The commands Claude Code refused during a run (from its JSON result), for the log."""
+    try:
+        data = json.loads(stdout)
+        return [str((d.get("tool_input") or {}).get("command") or d.get("tool_name"))
+                for d in data.get("permission_denials") or []]
+    except (ValueError, TypeError, AttributeError):
+        return []
+
+
 class Writer:
     def __init__(self, cfg: Config, *, http=urllib_http, runner=run_claude, clock=time.time, sleep=time.sleep):
         self.cfg = cfg
@@ -352,6 +369,8 @@ class Writer:
         self._sleep = sleep
         self._stop = threading.Event()
         self._failures = 0  # consecutive non-ok runs (or errors); picks the backoff step
+        self._runs: dict[str, list[float]] = {}  # kind -> start times of the last 24 hours' runs
+        self._capped: set[str] = set()  # kinds already logged as being at their daily ceiling
 
     # -- plumbing --------------------------------------------------------------------------------------------------------
     def _log(self, level: int, msg: str) -> None:
@@ -392,24 +411,55 @@ class Writer:
             if attempt < FINAL_REPORT_TRIES - 1:
                 self._nap(FINAL_REPORT_GAP_S)
 
-    def _work(self) -> str:
-        """'daily', 'budget', 'deep_dive' or 'idle', from GET /api/work (in that priority). Raises on anything
-        unexpected."""
+    def _counts(self) -> dict[str, int]:
+        """What GET /api/work offers, per kind. Raises on anything unexpected."""
         status, text = self._call("GET", "/api/work")
         if status != 200:
             raise RuntimeError(f"/api/work answered {status}")
         data = json.loads(text)
         if not isinstance(data, dict):
             raise ValueError("/api/work did not return an object")
-        if data.get("daily") is True:
-            return "daily"
-        budget = data.get("budget")
-        if isinstance(budget, int) and not isinstance(budget, bool) and budget > 0:
-            return "budget"
-        dives = data.get("deep_dives")
-        if isinstance(dives, int) and not isinstance(dives, bool) and dives > 0:
-            return "deep_dive"
-        return "idle"
+
+        def number(value) -> int:
+            return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+        return {"daily": 1 if data.get("daily") is True else 0, "budget": number(data.get("budget")),
+                "deep_dive": number(data.get("deep_dives"))}
+
+    def _under_cap(self, kind: str) -> bool:
+        recent = [t for t in self._runs.get(kind, []) if self.clock() - t < DAY_S]
+        self._runs[kind] = recent
+        if len(recent) < MAX_RUNS_PER_DAY[kind]:
+            self._capped.discard(kind)
+            return True
+        if kind not in self._capped:
+            self._capped.add(kind)
+            self._log(logging.ERROR, f"{kind}: {len(recent)} runs in 24 hours, not starting more until some age out")
+        return False
+
+    def _work(self) -> tuple[str, int]:
+        """(kind, offered) for the next run: 'daily', 'budget', 'deep_dive' (in that priority, skipping kinds at their
+        daily ceiling) or ('idle', 0)."""
+        counts = self._counts()
+        for kind in ("daily", "budget", "deep_dive"):
+            if counts[kind] and self._under_cap(kind):
+                return kind, counts[kind]
+        return "idle", 0
+
+    def _took_nothing(self, kind: str, offered: int) -> bool:
+        """True when, after a run, at least as much of its kind is still waiting as before: it claimed nothing."""
+        try:
+            return self._counts()[kind] >= offered
+        except Exception as e:
+            self._log(logging.WARNING, f"couldn't check what the run took: {e}")
+            return False
+
+    def _clear_work_dir(self) -> None:
+        """Remove the previous run's files, so a run that fails to claim can never work from an old claim."""
+        with os.scandir(self.cfg.work_dir) as entries:
+            for entry in entries:
+                if not entry.is_dir(follow_symlinks=False):
+                    os.unlink(entry.path)
 
     def _backoff(self) -> None:
         self._nap(BACKOFF_S[min(self._failures, len(BACKOFF_S) - 1)])
@@ -419,17 +469,18 @@ class Writer:
     def step(self) -> str:
         """Poll once, run if there is work, then wait. 'idle', 'daily', 'budget', 'deep_dive', or 'error'. Never raises."""
         try:
-            kind = self._work()
+            kind, offered = self._work()
             if kind == "idle":
                 self._nap(POLL_S)
                 return "idle"
-            return self._run(kind)
+            return self._run(kind, offered)
         except Exception as e:
             self._log(logging.ERROR, f"step failed: {type(e).__name__}: {e}")
             self._backoff()
             return "error"
 
-    def _run(self, kind: str) -> str:
+    def _run(self, kind: str, offered: int) -> str:
+        self._runs.setdefault(kind, []).append(self.clock())
         started_at = datetime.fromtimestamp(self.clock(), timezone.utc).isoformat()
         self._report(kind, "running", started_at)
         limit = {"daily": DAILY_LIMIT_S, "budget": BUDGET_LIMIT_S}.get(kind, DEEP_LIMIT_S)
@@ -443,6 +494,7 @@ class Writer:
                 outcome, detail = "failed", f"couldn't read the prompt file {os.path.basename(prompt_path)}: {e.strerror or e}"
             else:
                 os.makedirs(self.cfg.work_dir, mode=0o700, exist_ok=True)
+                self._clear_work_dir()
                 rc, out, err, timed_out = self.runner(
                     claude_command(kind, self.cfg), prompt, child_env(self.cfg), self.cfg.work_dir, limit,
                     lambda: self._report(kind, "running", started_at), tick_s=POLL_S, should_stop=self._stop.is_set,
@@ -450,6 +502,11 @@ class Writer:
                 outcome, detail = classify(rc, out, err, timed_out, self.cfg.secrets)
                 if outcome != "ok" and self._stop.is_set():
                     outcome, detail = "failed", "writer stopped before the run finished"
+                denied = denied_commands(out)
+                if denied:
+                    self._log(logging.WARNING, f"{kind}: {len(denied)} command(s) denied, first: {denied[0][:200]}")
+                if outcome == "ok" and self._took_nothing(kind, offered):
+                    outcome, detail = "failed", NO_PROGRESS
         except FileNotFoundError:
             outcome, detail = "failed", "claude is not installed (or not on PATH)"
         except Exception as e:
@@ -458,7 +515,7 @@ class Writer:
         self._report_final(kind, outcome, started_at, detail)
         if outcome == "ok":
             self._failures = 0
-            self._nap(POLL_S)  # also bounds a job that stays offered after an ok run to one run a minute
+            self._nap(POLL_S)
         else:
             self._backoff()
         return kind
